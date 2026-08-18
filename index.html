@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0F1417" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>JUST INTEGRATED SERVICES</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #0F1417;
+  color: #E8EDF0;
+  min-height: 100vh;
+  width: 100%;
+}
+.mono { font-family: 'JetBrains Mono', monospace; }
+.display { font-family: 'Space Grotesk', system-ui, sans-serif; }
+
+.trace-nav { position: relative; display: flex; border-bottom: 1px solid #232B31; background: #12181C; overflow-x: auto; }
+.trace-line { position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, #2A343B 10%, #2A343B 90%, transparent); }
+.node { position: relative; display: flex; align-items: center; gap: 8px; padding: 14px 18px; color: #6B7A83; background: transparent; border: none; cursor: pointer; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; font-family: 'Inter', sans-serif; }
+.node:hover { color: #B7C4CB; }
+.node.active { color: #34D9C4; }
+.node.active::after { content: ''; position: absolute; bottom: -1px; left: 12px; right: 12px; height: 2px; background: #34D9C4; box-shadow: 0 0 8px rgba(52,217,196,0.7); }
+.node .dot { width: 6px; height: 6px; border-radius: 50%; background: #2A343B; }
+.node.active .dot { background: #34D9C4; box-shadow: 0 0 6px rgba(52,217,196,0.9); }
+
+.card { background: #171D22; border: 1px solid #232B31; border-radius: 10px; }
+.card-alt { background: #1B2227; border: 1px solid #2A343B; border-radius: 10px; }
+.inp {
+  background: #12181C; border: 1px solid #2A343B; color: #E8EDF0; border-radius: 7px;
+  padding: 9px 11px; font-size: 13.5px; font-family: 'Inter', sans-serif; outline: none; width: 100%;
+}
+.inp:focus { border-color: #34D9C4; box-shadow: 0 0 0 3px rgba(52,217,196,0.12); }
+.inp::placeholder { color: #5B6970; }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #7C8A92; font-weight: 600; margin-bottom: 5px; display: block; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 7px;
+  font-size: 13px; font-weight: 600; padding: 9px 14px; cursor: pointer; border: 1px solid transparent;
+  white-space: nowrap; font-family: 'Inter', sans-serif;
+}
+.btn-primary { background: #34D9C4; color: #0A1512; }
+.btn-primary:hover { background: #4FE3D0; }
+.btn-ghost { background: transparent; color: #B7C4CB; border-color: #2A343B; }
+.btn-ghost:hover { border-color: #4A5860; color: #E8EDF0; }
+.btn-danger { background: transparent; color: #E1584B; border-color: #3A2825; }
+.btn-danger:hover { background: rgba(225,88,75,0.1); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 20px; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(5,8,10,0.72); display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px; overflow-y: auto; z-index: 50; }
+.modal { background: #171D22; border: 1px solid #2A343B; border-radius: 12px; width: 100%; max-width: 560px; margin: auto; }
+.modal.wide { max-width: 680px; }
+.row { border-bottom: 1px solid #1F262C; }
+.row:last-child { border-bottom: none; }
+.row:hover { background: #1A2126; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #12181C; }
+::-webkit-scrollbar-thumb { background: #2A343B; border-radius: 4px; }
+select.inp option { background: #171D22; color: #E8EDF0; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; color: black !important; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* =========================================================
+   JUST INTEGRATED SERVICES — Operations Console (offline app)
+   BN: 2728962
+   Works fully offline. Data is stored only on THIS device
+   (browser localStorage). Use Backup / Restore to move data
+   between your phone and laptop.
+========================================================= */
+
+var OWNER_PIN = "2962"; // soft gate only — change this string to set your own PIN
+
+var LSK = { inv: "jis_inventory", sales: "jis_sales", jobs: "jis_jobs", ctr: "jis_counters" };
+var JOB_STATUSES = ["Received","Diagnosing","In Repair","Awaiting Parts","Ready for Pickup","Delivered","Cancelled"];
+var JOB_COLOR = {
+  "Received": {bg:"rgba(139,154,163,0.15)", fg:"#B7C4CB"},
+  "Diagnosing": {bg:"rgba(242,169,59,0.15)", fg:"#F2A93B"},
+  "In Repair": {bg:"rgba(242,169,59,0.15)", fg:"#F2A93B"},
+  "Awaiting Parts": {bg:"rgba(225,88,75,0.15)", fg:"#E1584B"},
+  "Ready for Pickup": {bg:"rgba(52,217,196,0.15)", fg:"#34D9C4"},
+  "Delivered": {bg:"rgba(76,175,120,0.15)", fg:"#4CAF78"},
+  "Cancelled": {bg:"rgba(139,154,163,0.1)", fg:"#6B7A83"}
+};
+var CATEGORIES = ["Laptop","Accessory"];
+var PAYMENT_STATUSES = ["Paid","Partial","Pending"];
+
+function loadLS(key, fallback){
+  try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch(e){ return fallback; }
+}
+function persistLS(key, val){
+  try { localStorage.setItem(key, JSON.stringify(val)); }
+  catch(e){ toast("⚠ Could not save on this device"); }
+}
+
+var state = {
+  inventory: loadLS(LSK.inv, []),
+  sales: loadLS(LSK.sales, []),
+  jobs: loadLS(LSK.jobs, []),
+  counters: loadLS(LSK.ctr, {invoice:0, job:0}),
+  role: "staff",
+  tab: "dashboard",
+  modal: null,
+  saleLines: [],
+  salePayment: "Paid",
+  invQuery: "",
+  invCat: "All",
+  jobFilter: "All"
+};
+
+function saveInventory(next){ state.inventory = next; persistLS(LSK.inv, next); }
+function saveSales(next){ state.sales = next; persistLS(LSK.sales, next); }
+function saveJobs(next){ state.jobs = next; persistLS(LSK.jobs, next); }
+function saveCounters(next){ state.counters = next; persistLS(LSK.ctr, next); }
+
+function nextInvoiceNo(){ var n=(state.counters.invoice||0)+1; saveCounters({...state.counters, invoice:n}); return "JIS-INV-"+pad4(n); }
+function nextJobNo(){ var n=(state.counters.job||0)+1; saveCounters({...state.counters, job:n}); return "JIS-SVC-"+pad4(n); }
+
+function money(n){ return "\u20A6" + Number(n||0).toLocaleString("en-NG",{maximumFractionDigits:0}); }
+function fmtDate(iso){ var d=new Date(iso); return d.toLocaleDateString("en-NG",{day:"2-digit",month:"short",year:"numeric"}); }
+function fmtDateTime(iso){ var d=new Date(iso); return d.toLocaleString("en-NG",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function genId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function pad4(n){ return String(n).padStart(4,"0"); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+var toastTimer = null;
+function toast(msg){
+  var el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.style.display = "none"; }, 2400);
+}
+
+function computeStats(){
+  var stockValue = state.inventory.reduce(function(s,i){ return s + i.stock*i.costPrice; }, 0);
+  var lowStock = state.inventory.filter(function(i){ return i.stock <= (i.minStock ?? 2); });
+  var today = new Date().toDateString();
+  var todaySales = state.sales.filter(function(s){ return new Date(s.date).toDateString() === today; });
+  var todayTotal = todaySales.reduce(function(s,x){ return s+x.total; }, 0);
+  var activeJobs = state.jobs.filter(function(j){ return j.status !== "Delivered" && j.status !== "Cancelled"; });
+  return { stockValue: stockValue, lowStock: lowStock, todayTotal: todayTotal, todaySalesCount: todaySales.length, activeJobs: activeJobs };
+}
+
+function setTab(t){ state.tab = t; state.modal = null; render(); }
+function setModal(m){ state.modal = m; render(); }
+
+/* ---------------- RENDER ROOT ---------------- */
+function render(){
+  var stats = computeStats();
+  var html = "";
+  html += headerHTML(stats);
+  html += navHTML();
+  html += '<div style="padding:18px;max-width:1080px;margin:0 auto;">';
+  if (state.tab === "dashboard") html += dashboardHTML(stats);
+  if (state.tab === "inventory") html += inventoryHTML();
+  if (state.tab === "sales") html += salesHTML();
+  if (state.tab === "jobs") html += jobsHTML();
+  html += "</div>";
+  html += '<div id="toast" class="no-print mono" style="display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1E262C;border:1px solid #34D9C4;color:#E8EDF0;padding:10px 18px;border-radius:8px;font-size:13px;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,0.4);"></div>';
+  html += modalHTML();
+  document.getElementById("app").innerHTML = html;
+  wireStaticEvents();
+}
+
+function headerHTML(stats){
+  var lockIcon = state.role === "owner" ? "🔓" : "🔒";
+  var lockLabel = state.role === "owner" ? "Owner view" : "Staff view";
+  var lowBadge = stats.lowStock.length > 0
+    ? '<div class="badge" style="background:rgba(242,169,59,0.13);color:#F2A93B;">⚠ ' + stats.lowStock.length + ' item' + (stats.lowStock.length>1?'s':'') + ' low on stock</div>'
+    : "";
+  return ''
+    + '<div class="no-print" style="border-bottom:1px solid #1F262C;padding:16px 20px;">'
+    + '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">'
+    + '    <div style="display:flex;align-items:center;gap:10px;">'
+    + '      <div style="width:34px;height:34px;border-radius:8px;background:#12181C;border:1px solid #2A343B;display:flex;align-items:center;justify-content:center;font-size:16px;">💻</div>'
+    + '      <div>'
+    + '        <div class="display" style="font-size:16px;font-weight:700;line-height:1.1;">JUST INTEGRATED SERVICES</div>'
+    + '        <div class="mono" style="font-size:10px;color:#6B7A83;letter-spacing:0.03em;">BN: 2728962</div>'
+    + '      </div>'
+    + '    </div>'
+    + '    <div style="display:flex;align-items:center;gap:8px;">'
+    +      lowBadge
+    + '      <button class="btn btn-ghost" style="padding:7px 12px;" onclick="' + (state.role==="owner" ? "toStaff()" : "openPin()") + '">' + lockIcon + ' ' + lockLabel + '</button>'
+    + '      <button class="btn btn-ghost" style="padding:7px 12px;" onclick="openBackup()">⇅ Backup</button>'
+    + '    </div>'
+    + '  </div>'
+    + '</div>';
+}
+
+function navHTML(){
+  var tabs = [
+    {id:"dashboard", label:"Dashboard", icon:"▦"},
+    {id:"inventory", label:"Inventory", icon:"📦"},
+    {id:"sales", label:"Sales", icon:"🛒"},
+    {id:"jobs", label:"Service Jobs", icon:"🔧"}
+  ];
+  var html = '<div class="trace-nav no-print"><div class="trace-line"></div>';
+  tabs.forEach(function(t){
+    html += '<button class="node ' + (state.tab===t.id?"active":"") + '" onclick="setTab(\'' + t.id + '\')"><span class="dot"></span>' + t.icon + ' ' + t.label + '</button>';
+  });
+  html += '</div>';
+  return html;
+}
+
+/* ---------------- DASHBOARD ---------------- */
+function dashboardHTML(stats){
+  var itemsInStock = state.inventory.reduce(function(s,i){ return s+i.stock; }, 0);
+  var cards = [
+    state.role === "owner"
+      ? {label:"Stock value (cost)", value: money(stats.stockValue), accent:"#34D9C4"}
+      : {label:"Items in stock", value: itemsInStock, accent:"#34D9C4"},
+    {label:"Today's sales", value: money(stats.todayTotal) + " · " + stats.todaySalesCount + " sale" + (stats.todaySalesCount!==1?"s":""), accent:"#4CAF78"},
+    {label:"Active service jobs", value: stats.activeJobs.length, accent:"#F2A93B"},
+    {label:"Low stock alerts", value: stats.lowStock.length, accent:"#E1584B"}
+  ];
+  var cardsHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px;">';
+  cards.forEach(function(c){
+    cardsHTML += '<div class="card" style="padding:16px;"><div class="label">' + c.label + '</div><div class="display" style="font-size:21px;font-weight:700;">' + c.value + '</div></div>';
+  });
+  cardsHTML += '</div>';
+
+  var lowHTML = "";
+  if (stats.lowStock.length > 0){
+    lowHTML = '<div class="card" style="padding:16px;margin-bottom:16px;border-color:#3A2E1E;">'
+      + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><span style="color:#F2A93B;">⚠</span><span class="display" style="font-weight:700;font-size:14px;">Restock soon</span></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;">'
+      + stats.lowStock.map(function(i){ return '<div class="mono" style="font-size:12px;background:#1B2227;border:1px solid #2A343B;border-radius:6px;padding:5px 9px;">' + esc(i.name) + ' <span style="color:#F2A93B;">· ' + i.stock + ' left</span></div>'; }).join("")
+      + '</div><button class="btn btn-ghost" style="margin-top:12px;" onclick="setTab(\'inventory\')">Go to inventory →</button></div>';
+  }
+
+  var recent = state.sales.map(function(s){ return {type:"sale", date:s.date, label:s.customerName||"Walk-in customer", amount:s.total, ref:s.invoiceNo}; })
+    .concat(state.jobs.map(function(j){ return {type:"job", date:j.date, label:j.customerName+" — "+j.device, amount:j.cost, ref:j.jobNo, status:j.status}; }))
+    .sort(function(a,b){ return new Date(b.date)-new Date(a.date); }).slice(0,8);
+
+  var recentHTML = '<div class="card" style="padding:16px;"><div class="display" style="font-weight:700;font-size:14px;margin-bottom:12px;">Recent activity</div>';
+  if (recent.length === 0){
+    recentHTML += '<div style="color:#6B7A83;font-size:13px;">Nothing recorded yet. Record a sale or open a service job to get started.</div>';
+  }
+  recent.forEach(function(r){
+    var icon = r.type === "sale" ? "🛒" : "🔧";
+    var statusHTML = r.status ? '<div style="font-size:10px;color:' + (JOB_COLOR[r.status]?JOB_COLOR[r.status].fg:"#8B9AA3") + ';">' + r.status + '</div>' : "";
+    recentHTML += '<div class="row" style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;">'
+      + '<div style="display:flex;align-items:center;gap:10px;"><div style="width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:' + (r.type==="sale"?"rgba(52,217,196,0.1)":"rgba(242,169,59,0.1)") + ';">' + icon + '</div>'
+      + '<div><div style="font-size:13px;font-weight:500;">' + esc(r.label) + '</div><div class="mono" style="font-size:10.5px;color:#6B7A83;">' + r.ref + ' · ' + fmtDateTime(r.date) + '</div></div></div>'
+      + '<div style="text-align:right;"><div class="mono" style="font-size:13px;">' + money(r.amount) + '</div>' + statusHTML + '</div></div>';
+  });
+  recentHTML += '</div>';
+
+  return cardsHTML + lowHTML + recentHTML;
+}
+
+/* ---------------- INVENTORY ---------------- */
+function inventoryHTML(){
+  var q = state.invQuery.toLowerCase();
+  var filtered = state.inventory.filter(function(i){
+    var matchQ = (i.name + " " + (i.sku||"")).toLowerCase().indexOf(q) !== -1;
+    var matchC = state.invCat === "All" || i.category === state.invCat;
+    return matchQ && matchC;
+  });
+
+  var html = '<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'
+    + '<div style="flex:1 1 200px;"><input class="inp" id="inv-search" placeholder="Search inventory…" value="' + esc(state.invQuery) + '" oninput="onInvSearch(this.value)"/></div>'
+    + '<select class="inp" style="width:auto;" onchange="onInvCat(this.value)">'
+    + '<option ' + (state.invCat==="All"?"selected":"") + '>All</option>'
+    + CATEGORIES.map(function(c){ return '<option ' + (state.invCat===c?"selected":"") + '>' + c + '</option>'; }).join("")
+    + '</select>';
+  if (state.role === "owner"){
+    html += '<button class="btn btn-ghost" onclick="exportExcel()" ' + (state.inventory.length===0?"disabled":"") + '>⭳ Export to Excel</button>';
+  }
+  html += '<button class="btn btn-primary" onclick="openItemForm(null)">+ Add item</button></div>';
+
+  html += '<div class="card" style="overflow:hidden;">';
+  if (filtered.length === 0){
+    html += '<div style="padding:28px;text-align:center;color:#6B7A83;font-size:13px;">' + (state.inventory.length===0 ? "No items yet — add your first laptop or accessory." : "No items match your search.") + '</div>';
+  }
+  filtered.forEach(function(i){
+    var low = i.stock <= (i.minStock ?? 2);
+    html += '<div class="row" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:10px;">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;"><div style="width:30px;height:30px;border-radius:7px;background:#1B2227;display:flex;align-items:center;justify-content:center;flex-shrink:0;">' + (i.category==="Laptop"?"💻":"🔌") + '</div>'
+      + '<div style="min-width:0;"><div style="font-size:13.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(i.name) + '</div><div class="mono" style="font-size:10.5px;color:#6B7A83;">' + esc(i.sku||"no sku") + ' · ' + i.category + '</div></div></div>'
+      + '<div style="display:flex;align-items:center;gap:16px;flex-shrink:0;"><div style="text-align:right;"><div class="mono" style="font-size:13px;">' + money(i.sellPrice) + '</div><div style="font-size:10.5px;color:' + (low?"#F2A93B":"#6B7A83") + ';">' + i.stock + ' in stock</div></div>'
+      + '<div style="display:flex;gap:4px;"><button class="btn btn-ghost" style="padding:7px;" onclick="openItemForm(\'' + i.id + '\')">✎</button><button class="btn btn-danger" style="padding:7px;" onclick="deleteItem(\'' + i.id + '\')">🗑</button></div></div></div>';
+  });
+  html += '</div>';
+  return html;
+}
+function onInvSearch(v){ state.invQuery = v; renderTabOnly(); }
+function onInvCat(v){ state.invCat = v; render(); }
+function deleteItem(id){
+  if (!confirm("Remove this item from inventory?")) return;
+  saveInventory(state.inventory.filter(function(i){ return i.id !== id; }));
+  toast("Item removed");
+  render();
+}
+
+/* keep focus in search box: partial re-render of just the list+toolbar area is complex in this vanilla setup,
+   so we re-render fully but restore focus/cursor for the search input. */
+function renderTabOnly(){
+  render();
+  var el = document.getElementById("inv-search");
+  if (el){ el.focus(); var v=el.value; el.value=""; el.value=v; }
+}
+
+/* ---------------- ITEM FORM MODAL ---------------- */
+function openItemForm(id){
+  var item = id ? state.inventory.find(function(i){ return i.id===id; }) : null;
+  setModal({type:"itemForm", item: item});
+}
+function itemFormHTML(m){
+  var item = m.item || {name:"",category:"Laptop",sku:"",stock:0,costPrice:0,sellPrice:0,minStock:2};
+  var owner = state.role === "owner";
+  var numbersRow = '<div style="display:grid;grid-template-columns:' + (owner?"1fr 1fr 1fr":"1fr 1fr") + ';gap:12px;">'
+    + '<div><label class="label">Stock qty</label><input class="inp" type="number" id="f-stock" value="' + item.stock + '"/></div>';
+  if (owner){
+    numbersRow += '<div><label class="label">Cost price</label><input class="inp" type="number" id="f-cost" value="' + item.costPrice + '"/></div>';
+  }
+  numbersRow += '<div><label class="label">Sell price</label><input class="inp" type="number" id="f-sell" value="' + item.sellPrice + '"/></div></div>';
+  if (!owner){
+    numbersRow += '<div style="font-size:11.5px;color:#6B7A83;display:flex;align-items:center;gap:5px;">🔒 Cost price is restricted to owner view.</div>';
+  }
+
+  var body = '<div style="display:grid;gap:12px;">'
+    + '<div><label class="label">Item name</label><input class="inp" id="f-name" value="' + esc(item.name) + '" placeholder="e.g. HP EliteBook 840 G5" autofocus/></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
+    + '<div><label class="label">Category</label><select class="inp" id="f-category">' + CATEGORIES.map(function(c){ return '<option ' + (item.category===c?"selected":"") + '>' + c + '</option>'; }).join("") + '</select></div>'
+    + '<div><label class="label">SKU (optional)</label><input class="inp" id="f-sku" value="' + esc(item.sku) + '" placeholder="e.g. LP-HP840-01"/></div></div>'
+    + numbersRow
+    + '<div><label class="label">Low stock alert threshold</label><input class="inp" type="number" id="f-minstock" value="' + item.minStock + '" style="max-width:120px;"/></div>'
+    + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end;"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitItemForm(' + (m.item ? "'"+m.item.id+"'" : "null") + ')">Save item</button></div>';
+
+  return modalWrap(m.item ? "Edit item" : "Add item", body, false);
+}
+function submitItemForm(existingId){
+  var name = document.getElementById("f-name").value.trim();
+  if (!name){ toast("Item name is required"); return; }
+  var owner = state.role === "owner";
+  var existing = existingId ? state.inventory.find(function(i){ return i.id===existingId; }) : null;
+  var item = {
+    id: existingId || genId(),
+    name: name,
+    category: document.getElementById("f-category").value,
+    sku: document.getElementById("f-sku").value.trim(),
+    stock: Number(document.getElementById("f-stock").value || 0),
+    costPrice: owner ? Number(document.getElementById("f-cost").value || 0) : (existing ? existing.costPrice : 0),
+    sellPrice: Number(document.getElementById("f-sell").value || 0),
+    minStock: Number(document.getElementById("f-minstock").value || 2)
+  };
+  if (existingId){
+    saveInventory(state.inventory.map(function(i){ return i.id===existingId ? item : i; }));
+    toast("Item updated");
+  } else {
+    saveInventory([item].concat(state.inventory));
+    toast("Item added to inventory");
+  }
+  closeModal();
+}
+function exportExcel(){
+  if (typeof XLSX === "undefined"){ toast("Excel export needs an internet connection"); return; }
+  var rows = state.inventory.map(function(i){
+    return { Name:i.name, Category:i.category, SKU:i.sku||"", Stock:i.stock, "Cost Price":i.costPrice, "Sell Price":i.sellPrice, "Stock Value (Cost)": i.stock*i.costPrice, "Low Stock Threshold": i.minStock };
+  });
+  var ws = XLSX.utils.json_to_sheet(rows);
+  ws["!cols"] = [{wch:28},{wch:12},{wch:14},{wch:8},{wch:12},{wch:12},{wch:18},{wch:18}];
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inventory");
+  var dateStr = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, "just-integrated-services-inventory-" + dateStr + ".xlsx");
+  toast("Inventory backup downloaded");
+}
+
+/* ---------------- SALES ---------------- */
+function salesHTML(){
+  var sorted = state.sales.slice().sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
+  var html = '<div style="display:flex;justify-content:flex-end;margin-bottom:14px;"><button class="btn btn-primary" onclick="openSaleForm()">+ New sale</button></div>';
+  html += '<div class="card" style="overflow:hidden;">';
+  if (sorted.length === 0) html += '<div style="padding:28px;text-align:center;color:#6B7A83;font-size:13px;">No sales recorded yet.</div>';
+  sorted.forEach(function(s){
+    var pc = s.paymentStatus==="Paid" ? {bg:"rgba(76,175,120,0.15)",fg:"#4CAF78"} : s.paymentStatus==="Partial" ? {bg:"rgba(242,169,59,0.15)",fg:"#F2A93B"} : {bg:"rgba(225,88,75,0.15)",fg:"#E1584B"};
+    html += '<div class="row" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;" onclick="viewInvoice(\'' + s.id + '\')">'
+      + '<div><div style="font-size:13.5px;font-weight:500;">' + esc(s.customerName||"Walk-in customer") + '</div><div class="mono" style="font-size:10.5px;color:#6B7A83;">' + s.invoiceNo + ' · ' + fmtDateTime(s.date) + ' · ' + s.items.length + ' item' + (s.items.length!==1?"s":"") + '</div></div>'
+      + '<div style="display:flex;align-items:center;gap:12px;"><span class="badge" style="background:' + pc.bg + ';color:' + pc.fg + ';">' + s.paymentStatus + '</span><div class="mono" style="font-size:13.5px;font-weight:600;">' + money(s.total) + '</div>›</div></div>';
+  });
+  html += '</div>';
+  return html;
+}
+function openSaleForm(){ state.saleLines = []; state.salePayment = "Paid"; setModal({type:"saleForm"}); }
+function saleFormHTML(){
+  var available = state.inventory.filter(function(i){ return i.stock > 0; });
+  var options = available.map(function(i){ return '<option value="' + i.id + '">' + esc(i.name) + ' — ' + money(i.sellPrice) + ' (' + i.stock + ' in stock)</option>'; }).join("");
+  var linesHTML = "";
+  if (state.saleLines.length > 0){
+    linesHTML = '<div class="card-alt" style="padding:10px;margin-bottom:14px;">';
+    state.saleLines.forEach(function(l, idx){
+      linesHTML += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;">'
+        + '<div style="flex:1;font-size:12.5px;">' + esc(l.name) + '</div>'
+        + '<input class="inp" type="number" min="1" max="' + l.maxStock + '" style="width:55px;" value="' + l.qty + '" oninput="updateLine(' + idx + ',\'qty\',this.value)"/>'
+        + '<input class="inp mono" type="number" style="width:90px;" value="' + l.price + '" oninput="updateLine(' + idx + ',\'price\',this.value)"/>'
+        + '<div class="mono" id="line-sub-' + idx + '" style="width:80px;text-align:right;font-size:12.5px;">' + money(l.qty*l.price) + '</div>'
+        + '<button class="btn btn-danger" style="padding:6px;" onclick="removeLine(' + idx + ')">✕</button></div>';
+    });
+    linesHTML += '</div>';
+  }
+  var total = state.saleLines.reduce(function(s,l){ return s+l.qty*l.price; }, 0);
+  var payBtns = PAYMENT_STATUSES.map(function(p){
+    var active = state.salePayment === p;
+    return '<button class="btn" style="padding:6px 12px;font-size:12px;background:' + (active?"#1E262C":"transparent") + ';border:1px solid ' + (active?"#34D9C4":"#2A343B") + ';color:' + (active?"#34D9C4":"#8B9AA3") + ';" onclick="setSalePayment(\'' + p + '\')">' + p + '</button>';
+  }).join("");
+
+  var body = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">'
+    + '<div><label class="label">Customer name (optional)</label><input class="inp" id="sf-name" placeholder="Walk-in customer"/></div>'
+    + '<div><label class="label">Phone (optional)</label><input class="inp" id="sf-phone" placeholder="080…"/></div></div>'
+    + '<label class="label">Add items</label>'
+    + '<div style="display:flex;gap:8px;margin-bottom:12px;"><select class="inp" id="sf-pick"><option value="">Select item…</option>' + options + '</select><button class="btn btn-ghost" onclick="addLine()">Add</button></div>'
+    + linesHTML
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:12px;">'
+    + '<div><label class="label" style="margin-bottom:6px;">Payment status</label><div style="display:flex;gap:6px;">' + payBtns + '</div></div>'
+    + '<div style="text-align:right;"><div class="label" style="margin-bottom:2px;">Total</div><div class="display" id="sale-total" style="font-size:22px;font-weight:700;color:#34D9C4;">' + money(total) + '</div></div></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitSale()" ' + (state.saleLines.length===0?"disabled":"") + '>Save sale & generate invoice</button></div>';
+
+  return modalWrap("New sale", body, true);
+}
+function addLine(){
+  var id = document.getElementById("sf-pick").value;
+  if (!id) return;
+  var item = state.inventory.find(function(i){ return i.id===id; });
+  if (!item) return;
+  var existing = state.saleLines.find(function(l){ return l.itemId===id; });
+  if (existing){ existing.qty += 1; }
+  else { state.saleLines.push({itemId:item.id, name:item.name, qty:1, price:item.sellPrice, maxStock:item.stock}); }
+  render();
+}
+function updateLine(idx, key, val){
+  state.saleLines[idx][key] = Number(val);
+  var l = state.saleLines[idx];
+  var subEl = document.getElementById("line-sub-" + idx);
+  if (subEl) subEl.textContent = money(l.qty * l.price);
+  var total = state.saleLines.reduce(function(s,x){ return s+x.qty*x.price; }, 0);
+  var totalEl = document.getElementById("sale-total");
+  if (totalEl) totalEl.textContent = money(total);
+}
+function removeLine(idx){ state.saleLines.splice(idx,1); render(); }
+function setSalePayment(p){ state.salePayment = p; render(); }
+function submitSale(){
+  if (state.saleLines.length === 0) return;
+  var name = document.getElementById("sf-name").value.trim();
+  var phone = document.getElementById("sf-phone").value.trim();
+  var total = state.saleLines.reduce(function(s,l){ return s+l.qty*l.price; }, 0);
+  var sale = {
+    id: genId(),
+    invoiceNo: nextInvoiceNo(),
+    date: new Date().toISOString(),
+    customerName: name,
+    customerPhone: phone,
+    items: state.saleLines.map(function(l){ return {itemId:l.itemId, name:l.name, qty:l.qty, price:l.price}; }),
+    total: total,
+    paymentStatus: state.salePayment
+  };
+  var nextInv = state.inventory.map(function(i){
+    var line = sale.items.find(function(li){ return li.itemId===i.id; });
+    return line ? Object.assign({}, i, {stock: Math.max(0, i.stock - line.qty)}) : i;
+  });
+  saveInventory(nextInv);
+  saveSales([sale].concat(state.sales));
+  toast("Sale recorded · " + sale.invoiceNo);
+  viewInvoice(sale.id);
+}
+function viewInvoice(id){
+  var sale = state.sales.find(function(s){ return s.id===id; });
+  if (!sale) return;
+  setModal({type:"invoice", sale: sale});
+}
+function invoiceHTML(m){
+  var sale = m.sale;
+  var rows = sale.items.map(function(l){
+    return '<tr style="border-bottom:1px solid #eee;"><td style="padding:5px 0;">' + esc(l.name) + '</td><td style="text-align:center;">' + l.qty + '</td><td style="text-align:right;">' + money(l.price) + '</td><td style="text-align:right;">' + money(l.qty*l.price) + '</td></tr>';
+  }).join("");
+  var body = '<div style="background:#fff;color:#111;border-radius:8px;padding:20px;">'
+    + '<div style="text-align:center;margin-bottom:14px;"><div style="font-weight:700;font-size:17px;">JUST INTEGRATED SERVICES</div><div style="font-size:10.5px;color:#555;">BN: 2728962</div></div>'
+    + '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px;border-bottom:1px solid #ddd;padding-bottom:10px;">'
+    + '<div><div><b>Invoice:</b> ' + sale.invoiceNo + '</div><div><b>Date:</b> ' + fmtDate(sale.date) + '</div></div>'
+    + '<div style="text-align:right;"><div><b>Customer:</b> ' + esc(sale.customerName||"Walk-in") + '</div>' + (sale.customerPhone ? '<div>' + esc(sale.customerPhone) + '</div>' : "") + '</div></div>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:10px;"><thead><tr style="border-bottom:1px solid #ccc;text-align:left;"><th style="padding:5px 0;">Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Subtotal</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;border-top:1px solid #ccc;padding-top:8px;"><span>Total</span><span>' + money(sale.total) + '</span></div>'
+    + '<div style="font-size:11px;margin-top:4px;color:#555;">Payment status: ' + sale.paymentStatus + '</div>'
+    + '<div style="text-align:center;font-size:10.5px;margin-top:16px;color:#777;">Thank you for your patronage!</div></div>'
+    + '<div class="no-print" style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;">'
+    + '<button class="btn btn-ghost" onclick="copyInvoiceWhatsapp(\'' + sale.id + '\')">💬 Copy for WhatsApp</button>'
+    + '<button class="btn btn-primary" onclick="window.print()">🖨 Print</button></div>';
+  return modalWrap("Invoice", body, false);
+}
+function copyInvoiceWhatsapp(id){
+  var sale = state.sales.find(function(s){ return s.id===id; });
+  if (!sale) return;
+  var t = "JUST INTEGRATED SERVICES — Invoice " + sale.invoiceNo + "\n";
+  t += "BN: 2728962\n";
+  t += "Date: " + fmtDate(sale.date) + "\n";
+  if (sale.customerName) t += "Customer: " + sale.customerName + "\n";
+  t += "\nItems:\n";
+  sale.items.forEach(function(l){ t += "- " + l.name + " x" + l.qty + " — " + money(l.price*l.qty) + "\n"; });
+  t += "\nTotal: " + money(sale.total) + "\n";
+  t += "Payment: " + sale.paymentStatus + "\n";
+  t += "\nThank you for your patronage!";
+  copyText(t);
+}
+
+/* ---------------- SERVICE JOBS ---------------- */
+function jobsHTML(){
+  var filtered = state.jobs.filter(function(j){ return state.jobFilter === "All" || j.status === state.jobFilter; })
+    .sort(function(a,b){ return new Date(b.date)-new Date(a.date); });
+  var html = '<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;">'
+    + '<select class="inp" style="width:auto;" onchange="onJobFilter(this.value)"><option ' + (state.jobFilter==="All"?"selected":"") + '>All</option>' + JOB_STATUSES.map(function(s){ return '<option ' + (state.jobFilter===s?"selected":"") + '>' + s + '</option>'; }).join("") + '</select>'
+    + '<button class="btn btn-primary" onclick="openJobForm()">+ New service job</button></div>';
+  html += '<div class="card" style="overflow:hidden;">';
+  if (filtered.length === 0) html += '<div style="padding:28px;text-align:center;color:#6B7A83;font-size:13px;">No service jobs match.</div>';
+  filtered.forEach(function(j){
+    var c = JOB_COLOR[j.status] || {};
+    var opts = JOB_STATUSES.map(function(s){ return '<option value="' + s + '" ' + (j.status===s?"selected":"") + '>' + s + '</option>'; }).join("");
+    html += '<div class="row" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:10px;flex-wrap:wrap;">'
+      + '<div style="min-width:0;cursor:pointer;" onclick="viewJob(\'' + j.id + '\')"><div style="font-size:13.5px;font-weight:500;">' + esc(j.customerName) + ' — ' + esc(j.device) + '</div><div class="mono" style="font-size:10.5px;color:#6B7A83;">' + j.jobNo + ' · ' + fmtDate(j.date) + ' · ' + esc(j.issue) + '</div></div>'
+      + '<div style="display:flex;align-items:center;gap:10px;"><div class="mono" style="font-size:13px;">' + money(j.cost) + '</div>'
+      + '<select class="badge inp" style="background:' + c.bg + ';color:' + c.fg + ';border:1px solid transparent;padding:3px 9px;width:auto;" onchange="updateJobStatus(\'' + j.id + '\', this.value)">' + opts + '</select></div></div>';
+  });
+  html += '</div>';
+  return html;
+}
+function onJobFilter(v){ state.jobFilter = v; render(); }
+function updateJobStatus(id, status){
+  saveJobs(state.jobs.map(function(j){ return j.id===id ? Object.assign({}, j, {status:status}) : j; }));
+  render();
+}
+function openJobForm(){ setModal({type:"jobForm"}); }
+function jobFormHTML(){
+  var body = '<div style="display:grid;gap:12px;">'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div><label class="label">Customer name</label><input class="inp" id="jf-name" autofocus/></div><div><label class="label">Phone</label><input class="inp" id="jf-phone" placeholder="080…"/></div></div>'
+    + '<div><label class="label">Device</label><input class="inp" id="jf-device" placeholder="e.g. Dell Inspiron 15, HP charger"/></div>'
+    + '<div><label class="label">Reported issue</label><textarea class="inp" id="jf-issue" rows="3" placeholder="e.g. Won\'t power on, screen flickers…"></textarea></div>'
+    + '<div><label class="label">Estimated / agreed cost</label><input class="inp" type="number" id="jf-cost" value="0" style="max-width:200px;"/></div>'
+    + '<div><label class="label">Internal notes (optional)</label><textarea class="inp" id="jf-notes" rows="2" placeholder="Parts needed, diagnosis notes…"></textarea></div></div>'
+    + '<div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end;"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitJob()">Log job</button></div>';
+  return modalWrap("New service job", body, false);
+}
+function submitJob(){
+  var name = document.getElementById("jf-name").value.trim();
+  var device = document.getElementById("jf-device").value.trim();
+  if (!name || !device){ toast("Customer name and device are required"); return; }
+  var job = {
+    id: genId(),
+    jobNo: nextJobNo(),
+    date: new Date().toISOString(),
+    status: "Received",
+    customerName: name,
+    customerPhone: document.getElementById("jf-phone").value.trim(),
+    device: device,
+    issue: document.getElementById("jf-issue").value.trim(),
+    cost: Number(document.getElementById("jf-cost").value || 0),
+    notes: document.getElementById("jf-notes").value.trim()
+  };
+  saveJobs([job].concat(state.jobs));
+  toast("Job logged · " + job.jobNo);
+  closeModal();
+}
+function viewJob(id){
+  var job = state.jobs.find(function(j){ return j.id===id; });
+  if (!job) return;
+  setModal({type:"jobReceipt", job: job});
+}
+function jobReceiptHTML(m){
+  var job = m.job;
+  var body = '<div style="background:#fff;color:#111;border-radius:8px;padding:20px;">'
+    + '<div style="text-align:center;margin-bottom:14px;"><div style="font-weight:700;font-size:17px;">JUST INTEGRATED SERVICES</div><div style="font-size:10.5px;color:#555;">BN: 2728962</div></div>'
+    + '<div style="font-size:12px;line-height:1.9;border-top:1px solid #ddd;border-bottom:1px solid #ddd;padding:10px 0;">'
+    + '<div><b>Job No:</b> ' + job.jobNo + '</div><div><b>Date received:</b> ' + fmtDate(job.date) + '</div>'
+    + '<div><b>Customer:</b> ' + esc(job.customerName) + (job.customerPhone ? ' (' + esc(job.customerPhone) + ')' : '') + '</div>'
+    + '<div><b>Device:</b> ' + esc(job.device) + '</div><div><b>Reported issue:</b> ' + esc(job.issue||"—") + '</div>'
+    + '<div><b>Status:</b> ' + job.status + '</div><div><b>Cost:</b> ' + money(job.cost) + '</div></div>'
+    + '<div style="text-align:center;font-size:10.5px;margin-top:14px;color:#777;">Thank you for trusting us with your device.</div></div>'
+    + '<div class="no-print" style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;">'
+    + '<button class="btn btn-ghost" onclick="copyJobWhatsapp(\'' + job.id + '\')">💬 Copy for WhatsApp</button>'
+    + '<button class="btn btn-primary" onclick="window.print()">🖨 Print</button></div>';
+  return modalWrap("Service job receipt", body, false);
+}
+function copyJobWhatsapp(id){
+  var job = state.jobs.find(function(j){ return j.id===id; });
+  if (!job) return;
+  var t = "JUST INTEGRATED SERVICES — Service Job " + job.jobNo + "\n";
+  t += "BN: 2728962\n";
+  t += "Date received: " + fmtDate(job.date) + "\n";
+  t += "Customer: " + job.customerName + "\n";
+  t += "Device: " + job.device + "\n";
+  t += "Issue: " + (job.issue || "—") + "\n";
+  t += "Status: " + job.status + "\n";
+  t += "Cost: " + money(job.cost) + "\n";
+  t += "\nThank you for trusting us with your device.";
+  copyText(t);
+}
+function copyText(t){
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){ toast("Copied — paste it into WhatsApp"); }).catch(function(){ fallbackCopy(t); });
+  } else { fallbackCopy(t); }
+}
+function fallbackCopy(t){
+  var ta = document.createElement("textarea");
+  ta.value = t; document.body.appendChild(ta); ta.select();
+  try { document.execCommand("copy"); toast("Copied — paste it into WhatsApp"); } catch(e){ toast("Could not copy — long-press to copy manually"); }
+  document.body.removeChild(ta);
+}
+
+/* ---------------- PIN GATE ---------------- */
+function openPin(){ setModal({type:"pin", error:false}); }
+function toStaff(){ state.role = "staff"; render(); }
+function pinHTML(m){
+  var body = '<p style="font-size:12.5px;color:#8B9AA3;margin-top:0;margin-bottom:12px;">Enter the owner PIN to view cost prices, margins, and export inventory backups.</p>'
+    + '<input class="inp mono" type="password" inputmode="numeric" autocomplete="off" id="pin-input" placeholder="Enter PIN" autofocus onkeydown="if(event.key===\'Enter\')submitPin();"/>'
+    + (m.error ? '<div style="color:#E1584B;font-size:12px;margin-top:6px;">Incorrect PIN.</div>' : '')
+    + '<div style="display:flex;gap:8px;margin-top:16px;justify-content:flex-end;"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="submitPin()">Unlock</button></div>';
+  return modalWrap("Owner PIN", body, false);
+}
+function submitPin(){
+  var val = document.getElementById("pin-input").value.trim();
+  if (val === OWNER_PIN){ state.role = "owner"; closeModal(); toast("Owner view unlocked"); }
+  else { setModal({type:"pin", error:true}); }
+}
+
+/* ---------------- BACKUP / RESTORE ---------------- */
+function openBackup(){ setModal({type:"backup"}); }
+function backupHTML(){
+  var body = '<p style="font-size:12.5px;color:#8B9AA3;margin-top:0;margin-bottom:14px;">Data lives only on this device. Download a backup file here, then use Restore on your other device to bring it across — or keep as a safety copy.</p>'
+    + '<div style="display:flex;gap:8px;margin-bottom:10px;">'
+    + '<button class="btn btn-primary" onclick="downloadBackup()" style="flex:1;">⭳ Download backup (.json)</button></div>'
+    + '<label class="label">Restore from a backup file</label>'
+    + '<input class="inp" type="file" id="restore-file" accept="application/json"/>'
+    + '<div style="display:flex;gap:8px;margin-top:12px;justify-content:flex-end;"><button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="restoreBackup()">Restore</button></div>';
+  return modalWrap("Backup & restore", body, false);
+}
+function downloadBackup(){
+  var payload = { inventory: state.inventory, sales: state.sales, jobs: state.jobs, counters: state.counters, exportedAt: new Date().toISOString() };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = "just-integrated-services-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast("Backup downloaded");
+}
+function restoreBackup(){
+  var input = document.getElementById("restore-file");
+  if (!input.files || !input.files[0]){ toast("Choose a backup file first"); return; }
+  if (!confirm("This will replace all current data on this device with the backup file. Continue?")) return;
+  var reader = new FileReader();
+  reader.onload = function(e){
+    try {
+      var data = JSON.parse(e.target.result);
+      saveInventory(data.inventory || []);
+      saveSales(data.sales || []);
+      saveJobs(data.jobs || []);
+      saveCounters(data.counters || {invoice:0, job:0});
+      toast("Data restored");
+      closeModal();
+    } catch(err){ toast("That file could not be read"); }
+  };
+  reader.readAsText(input.files[0]);
+}
+
+/* ---------------- MODAL SHELL ---------------- */
+function closeModal(){ state.modal = null; render(); }
+function modalWrap(title, bodyHTML, wide){
+  return '<div class="modal-backdrop no-print" onclick="if(event.target===this)closeModal();">'
+    + '<div class="modal ' + (wide?"wide":"") + '">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #232B31;"><div class="display" style="font-weight:700;font-size:15px;">' + title + '</div><button class="btn btn-ghost" style="padding:6px;" onclick="closeModal()">✕</button></div>'
+    + '<div style="padding:18px;">' + bodyHTML + '</div></div></div>';
+}
+function modalHTML(){
+  var m = state.modal;
+  if (!m) return "";
+  if (m.type === "itemForm") return itemFormHTML(m);
+  if (m.type === "saleForm") return saleFormHTML();
+  if (m.type === "invoice") return invoiceHTML(m);
+  if (m.type === "jobForm") return jobFormHTML();
+  if (m.type === "jobReceipt") return jobReceiptHTML(m);
+  if (m.type === "pin") return pinHTML(m);
+  if (m.type === "backup") return backupHTML();
+  return "";
+}
+function wireStaticEvents(){ /* reserved for future direct listeners */ }
+
+render();
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("service-worker.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
